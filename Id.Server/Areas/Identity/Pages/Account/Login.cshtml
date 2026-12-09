@@ -10,7 +10,7 @@
 <form id="account" method="post">
     <div asp-validation-summary="ModelOnly" role="alert"></div>
     <div class="field">
-        @* wa-input, not <input asp-for>: passkey autofill (autocomplete="webauthn") and passkeyLogin.js use it. *@
+        @* autocomplete "webauthn": passkey autofill (passkey-login.js) offers saved passkeys in this field. *@
         <wa-input label="Email" autocomplete="username webauthn" aria-required="true"
             placeholder="name@example.com" type="email" data-val="true"
             data-val-email="The Email field is not a valid e-mail address."
@@ -33,8 +33,20 @@
     </div>
     <div class="login-actions">
         <wa-button id="login-submit" type="submit" variant="brand">Log in</wa-button>
-        <passkey-login id="__passkeySubmit" return-url="@Model.ReturnUrl"></passkey-login>
+        @* Outside #account's submit: passkey-login.js posts #passkey-form. Shown when the browser supports passkeys. *@
+        <button type="button" id="btnPasskey" class="wa-outlined" hidden>
+            <wa-icon name="fingerprint"></wa-icon> Log in with a passkey
+        </button>
+        <wa-callout id="passkey-error" variant="warning" hidden>
+            <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+            <span class="message"></span>
+        </wa-callout>
     </div>
+</form>
+
+<form id="passkey-form" method="post" asp-page-handler="Passkey" asp-route-returnUrl="@Model.ReturnUrl">
+    <input type="hidden" name="credentialJson" />
+    <input type="hidden" name="rememberMe" value="false" />
 </form>
 
 @if ((Model.ExternalLogins?.Count ?? 0) > 0)
@@ -55,6 +67,6 @@
 }
 
 @section Scripts {
-    <script type="module" src="~/js/passkeyLogin.js"></script>
+    <script type="module" src="~/js/passkey-login.js" asp-append-version="true"></script>
     <partial name="_ValidationScriptsPartial" />
 }

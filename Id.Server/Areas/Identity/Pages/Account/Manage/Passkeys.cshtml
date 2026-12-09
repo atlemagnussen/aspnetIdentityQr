@@ -6,38 +6,64 @@
 }
 
 <h1>@ViewData["Title"]</h1>
+<partial name="_StatusMessage" for="StatusMessage" />
 
 <div class="section">
     <h2>Your passkeys</h2>
-    <p>Log in with your fingerprint, face or device PIN instead of a password.</p>
-    @if (Model.Keys.Count == 0)
+    <p>Log in with your fingerprint, face or device PIN instead of a password.
+        A passkey is stored on your device or in your password manager, and only works on this site.</p>
+    @if (Model.Passkeys.Count == 0)
     {
         <p class="empty">No passkeys yet.</p>
     }
     else
     {
         <ul class="item-list">
-            @foreach (var key in Model.Keys)
+            @foreach (var key in Model.Passkeys)
             {
                 <li>
-                    <span class="item-name"><wa-icon name="fingerprint"></wa-icon>@key.Name</span>
-                    <wa-button appearance="plain" size="small" data-credential-id="@key.CredentialId" data-name="@key.Name">
-                        <wa-icon name="pen-to-square" label="Rename @key.Name"></wa-icon>
-                    </wa-button>
+                    <span class="item-name"><wa-icon name="fingerprint"></wa-icon>@key.Name
+                        <small class="item-meta">added @key.CreatedAt.ToString("yyyy-MM-dd")</small></span>
+                    <span class="item-actions">
+                        <button type="button" class="wa-outlined rename-passkey" data-credential-id="@key.CredentialId" data-name="@key.Name">Rename</button>
+                        <form method="post" asp-page-handler="Delete" data-confirm="Remove the passkey &quot;@key.Name&quot;? You can no longer log in with it.">
+                            <input type="hidden" name="credentialId" value="@key.CredentialId" />
+                            <button type="submit" class="wa-danger wa-outlined">Remove</button>
+                        </form>
+                    </span>
                 </li>
             }
         </ul>
     }
-    <passkey-create></passkey-create>
 </div>
 
-<wa-dialog label="Rename passkey" class="dialog-focus" id="passkeyEditDialog">
-    <wa-input autofocus placeholder="New name"></wa-input>
+<form method="post" asp-page-handler="Create" id="create-passkey-form" class="section">
+    <h2>Add a passkey</h2>
+    <wa-callout id="passkeys-unsupported" variant="warning" hidden>
+        <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+        This browser does not support passkeys. Use an up-to-date browser.
+    </wa-callout>
+    <input type="hidden" name="credentialJson" />
+    <div class="field">
+        <label for="passkey-name">Name (optional)</label>
+        <input id="passkey-name" name="name" maxlength="@PasskeysModel.MaxNameLength" placeholder="For example: Work laptop" autocomplete="off" />
+    </div>
+    <button type="button" id="add-passkey" class="wa-brand"><wa-icon name="plus"></wa-icon> Add passkey</button>
+    <wa-callout id="passkey-error" variant="warning" hidden>
+        <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+        <span class="message"></span>
+    </wa-callout>
+</form>
+
+<wa-dialog label="Rename passkey" id="rename-passkey">
+    <form method="post" asp-page-handler="Rename" id="rename-passkey-form">
+        <input type="hidden" name="credentialId" />
+        <input name="name" maxlength="@PasskeysModel.MaxNameLength" required autocomplete="off" aria-label="New name" />
+    </form>
     <wa-button slot="footer" variant="neutral" data-dialog="close">Cancel</wa-button>
-    <wa-button slot="footer" variant="brand" id="btnSave">Save</wa-button>
+    <button slot="footer" type="submit" form="rename-passkey-form" class="wa-brand">Save</button>
 </wa-dialog>
 
 @section Scripts {
-    <script type="module" src="~/js/passkeyCreate.js"></script>
-    <script type="module" src="~/js/passkeyEdit.js"></script>
+    <script type="module" src="~/js/passkeys-page.js" asp-append-version="true"></script>
 }

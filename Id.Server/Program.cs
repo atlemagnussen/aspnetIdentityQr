@@ -18,10 +18,8 @@ builder.ConfigureOtel()
 
 builder.AddIdentityServerIdentity();
 builder.AddOidcServer();
-builder.Services.AddScoped<WebAuthnService>();
 builder.Services.AddOpsHealthChecks();
 
-builder.Services.AddControllers();
 builder.Services.AddRazorPages();
 
 var app = builder.Build();
@@ -43,7 +41,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapOidcEndpoints();
-app.MapControllers();
 app.MapRazorPages();
 app.MapOpsEndpoints();
 

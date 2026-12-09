@@ -127,6 +127,11 @@ wa-callout {
 
 /* ---------- login page ---------- */
 
+/* Scripts toggle `hidden`; component :host styles and native.css would otherwise win over it */
+[hidden] {
+    display: none !important;
+}
+
 .login-actions {
     display: flex;
     flex-direction: column;
@@ -171,6 +176,25 @@ wa-callout {
 }
 .section.danger {
     border-color: var(--wa-color-danger-border-quiet);
+}
+
+#btnPasskey wa-icon,
+#add-passkey wa-icon {
+    margin-inline-end: var(--wa-space-2xs);
+}
+#passkey-error {
+    margin-top: var(--wa-space-s);
+}
+.item-actions {
+    display: inline-flex;
+    gap: var(--wa-space-xs);
+    form {
+        margin: 0;
+    }
+}
+.item-meta {
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
 }
 
 /* name + action rows (external logins, passkeys) */
