@@ -13,8 +13,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 
-builder.ConfigureOtel()
-    .AddOtelExporters();
+builder.AddIdTelemetry();
 
 builder.AddIdentityServerIdentity();
 builder.AddOidcServer();

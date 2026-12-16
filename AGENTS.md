@@ -168,7 +168,7 @@ Verify with `dotnet build Id.slnx`, `dotnet test --project Id.Tests`, `npm run t
 
 - `ConnectionStrings:AuthDb` is required by both apps (startup throws if empty).
 - ID server: `Authentication:Google:*`, `Authentication:EntraId:*`, `Email:*` (MailKit SMTP), optional `Oidc:IssuerUri`. Secrets go in user-secrets or env vars, **never in `appsettings.json`**.
-- `OTEL_EXPORTER_OTLP_ENDPOINT` enables OTLP export. Without it, OTel is wired but nothing is exported.
+- `OTEL_EXPORTER_OTLP_ENDPOINT` turns on OpenTelemetry (`AddIdTelemetry` in `Id.Lib/Observe/OpenTelemetryStartup.cs`): logs, metrics and traces are sent over OTLP, and console logging continues. Without it, nothing OTel-related is registered and logging is console only. The standard `OTEL_EXPORTER_OTLP_PROTOCOL` / `_HEADERS`, `OTEL_SERVICE_NAME` (default: assembly name, `Id.Server` / `Id.Admin`) and `OTEL_RESOURCE_ATTRIBUTES` settings apply.
 - Passkeys: `ServerDomain` is `logout.work` outside Development.
 
 ## Gotchas / known issues
