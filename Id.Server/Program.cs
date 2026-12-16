@@ -32,6 +32,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+app.UsePageSecurityHeaders();
 
 app.UseRouting();
 app.UseCors();
