@@ -251,7 +251,7 @@ export class UserEditor extends AdminElement {
                 hint="Extra user claims (AspNetUserClaims). They're included in tokens when a requested scope lists the claim type."
                 keyLabel="Type" valueLabel="Value" allowDuplicateKeys
                 .items=${items}
-                @change=${(e: CustomEvent<KeyValue[]>) => this.claimsChanged(e.detail)}
+                @items-change=${(e: CustomEvent<KeyValue[]>) => this.claimsChanged(e.detail)}
             ></key-value-editor>
         `
     }

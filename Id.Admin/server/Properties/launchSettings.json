@@ -8,7 +8,7 @@
       "applicationUrl": "http://localhost:5057",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "AUTH_SERVER": "https://localhost:7067"
+        "AUTH_SERVER": "https://id.logout.work"
       }
     },
     "https": {

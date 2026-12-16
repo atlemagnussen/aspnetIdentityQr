@@ -121,6 +121,7 @@ JSON conventions: camelCase, case-insensitive input, enums as strings, strict nu
 - `wa-select`: give `wa-option` **static** `value="..."` strings, not bindings. Lit sets the select's `.value` before bound option values, and the select drops values that don't match an option.
 - `wa-button type="submit"` doesn't reliably submit a `<form>` inside a component's shadow root. Use explicit `@click` and Enter handlers.
 - `wa-input`'s inner `<input>` lives in its own shadow root, so a `<datalist>` from your component can't reach it. `string-list-editor` shows suggestions as quick-add buttons instead.
+- `wa-input`/`wa-checkbox` fire their own `change` events, which bubble and are composed, so they escape the shadow root. Don't name a custom component event `change`: the parent's `@change` will also catch the inner inputs' events, which have no `detail`. The list editors use `items-change`.
 - Never name a component method `remove()`, because it shadows `HTMLElement.remove()`.
 - Close a dialog from its content with `this.dispatchEvent(new CustomEvent("close-dialog"))`.
 

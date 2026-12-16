@@ -196,7 +196,7 @@ export class ClientEditor extends AdminElement {
         validate?: (v: string) => string | null, suggestions: string[] = []) {
         return html`<string-list-editor label=${label} hint=${hint} placeholder=${placeholder}
             .items=${this.draft![key] as string[]} .validate=${validate} .suggestions=${suggestions}
-            @change=${(e: CustomEvent<string[]>) => this.set(key, e.detail as never)}></string-list-editor>`
+            @items-change=${(e: CustomEvent<string[]>) => this.set(key, e.detail as never)}></string-list-editor>`
     }
 
     // ---- render ----
@@ -310,7 +310,7 @@ export class ClientEditor extends AdminElement {
                     </wa-checkbox>`)}
                 <string-list-editor label="Custom grant types" placeholder="urn:ietf:params:oauth:grant-type:token-exchange"
                     .items=${custom}
-                    @change=${(e: CustomEvent<string[]>) => this.set("allowedGrantTypes",
+                    @items-change=${(e: CustomEvent<string[]>) => this.set("allowedGrantTypes",
                         [...d.allowedGrantTypes.filter(g => known.includes(g)), ...e.detail])}></string-list-editor>
             </div>
             <div class="section">
@@ -476,7 +476,7 @@ export class ClientEditor extends AdminElement {
                 <key-value-editor label="Client claims" keyLabel="Type" valueLabel="Value" allowDuplicateKeys
                     hint="Added to access tokens for this client (prefixed with the client claims prefix)"
                     .items=${toKv(d.claims)}
-                    @change=${(e: CustomEvent<KeyValue[]>) => this.set("claims", e.detail.map(i => ({ type: i.key, value: i.value })))}></key-value-editor>
+                    @items-change=${(e: CustomEvent<KeyValue[]>) => this.set("claims", e.detail.map(i => ({ type: i.key, value: i.value })))}></key-value-editor>
                 ${this.check("alwaysSendClientClaims", "Always send client claims", "Also for user-centric flows, not just client credentials")}
                 <div class="grid">
                     ${this.text("clientClaimsPrefix", "Client claims prefix", "Empty = no prefix")}
@@ -486,7 +486,7 @@ export class ClientEditor extends AdminElement {
             <div class="section">
                 <key-value-editor label="Properties" hint="Free-form key/value settings for custom code on the ID server"
                     .items=${toKv(d.properties)}
-                    @change=${(e: CustomEvent<KeyValue[]>) => this.set("properties", e.detail.map(i => ({ key: i.key, value: i.value })))}></key-value-editor>
+                    @items-change=${(e: CustomEvent<KeyValue[]>) => this.set("properties", e.detail.map(i => ({ key: i.key, value: i.value })))}></key-value-editor>
             </div>
         `
     }

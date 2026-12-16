@@ -109,7 +109,7 @@ export class StringListEditor extends LitElement {
 
     private emit(items: string[]) {
         this.items = items
-        this.dispatchEvent(new CustomEvent("change", { detail: items, bubbles: true, composed: true }))
+        this.dispatchEvent(new CustomEvent("items-change", { detail: items, bubbles: true, composed: true }))
     }
 
     private add() {
@@ -216,7 +216,7 @@ export class KeyValueEditor extends LitElement {
 
     private emit(items: KeyValue[]) {
         this.items = items
-        this.dispatchEvent(new CustomEvent("change", { detail: items, bubbles: true, composed: true }))
+        this.dispatchEvent(new CustomEvent("items-change", { detail: items, bubbles: true, composed: true }))
     }
 
     private add() {
