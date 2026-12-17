@@ -7,8 +7,10 @@
         {
             var name = app.ClientName ?? app.ClientId;
             <li>
-                <span class="item-name"><wa-icon name="cube"></wa-icon>@name
-                    <small class="item-meta">access until @(app.Expires?.ToString("yyyy-MM-dd") ?? "no end date")</small></span>
+                <span class="item-name"><wa-icon name="key"></wa-icon>@name
+                    <small class="item-meta">@(app.TokenCount == 1 ? "refresh token" : $"{app.TokenCount} refresh tokens")
+                        · last issued @app.LastIssued.ToString("yyyy-MM-dd HH:mm 'UTC'")
+                        · until @(app.Expires?.ToString("yyyy-MM-dd") ?? "no end date")</small></span>
                 <form method="post" asp-page-handler="RevokeApp" data-confirm="Remove the access of &quot;@name&quot;? You must log in to it again.">
                     <input type="hidden" name="sessionId" value="@Model.SessionId" />
                     <input type="hidden" name="clientId" value="@app.ClientId" />

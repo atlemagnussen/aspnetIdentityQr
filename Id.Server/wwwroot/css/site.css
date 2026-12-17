@@ -253,6 +253,44 @@ wa-callout {
         gap: var(--wa-space-s);
     }
 }
+ul.kinds {
+    list-style: none;
+    padding: 0;
+    li {
+        margin: var(--wa-space-xs) 0;
+    }
+}
+.device-head wa-badge wa-icon {
+    margin-inline-end: var(--wa-space-2xs);
+}
+.device-where {
+    display: block;
+    wa-icon {
+        margin-inline-end: var(--wa-space-2xs);
+    }
+}
+.device-details {
+    margin-top: var(--wa-space-xs);
+    font-size: var(--wa-font-size-s);
+    summary {
+        cursor: pointer;
+        color: var(--wa-color-text-quiet);
+    }
+    dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: var(--wa-space-3xs) var(--wa-space-m);
+        margin: var(--wa-space-xs) 0 0;
+    }
+    dt {
+        color: var(--wa-color-text-quiet);
+    }
+    dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+        font-family: var(--wa-font-family-code);
+    }
+}
 .item-list.device-apps {
     margin: var(--wa-space-xs) 0 0;
     padding-inline-start: var(--wa-space-xl);

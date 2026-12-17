@@ -10,8 +10,15 @@ namespace Id.Lib.Sessions;
 /// <summary>
 /// What one ServerSideSessions row holds in its Data column. The ticket is encrypted (only the ID server
 /// reads it); the device info is plain, so listing sessions needs no Data Protection.
+/// <see cref="BrowserId"/> is the browser's own long-lived id (cookie <c>.Id.Browser</c>), so a new login
+/// in the same browser can replace its older sessions. Rows written before a field existed read it as null.
 /// </summary>
-public sealed record ServerSideSessionData(string Ticket, string? UserAgent, string? IpAddress)
+public sealed record ServerSideSessionData(
+    string Ticket,
+    string? UserAgent,
+    string? IpAddress,
+    string? BrowserId = null,
+    ClientHints? Hints = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -42,20 +49,27 @@ public sealed record DeviceSession(
     bool SignedIn,
     DeviceLabel? Device,
     string? IpAddress,
+    IpLocation? Location,
+    string? UserAgent,
+    ClientHints? Hints,
+    string? BrowserId,
     DateTime Created,
     DateTime? LastActive,
     DateTime? Expires,
     IReadOnlyList<AppAccess> Apps);
 
-/// <summary>A client's refresh tokens within one session.</summary>
-public sealed record AppAccess(string ClientId, string? ClientName, DateTime Created, DateTime? Expires);
+/// <summary>
+/// A client's refresh tokens within one session (<see cref="TokenCount"/> of them still usable).
+/// <see cref="LastIssued"/> is the newest one: with rotation, when the app last refreshed.
+/// </summary>
+public sealed record AppAccess(string ClientId, string? ClientName, int TokenCount, DateTime Created, DateTime LastIssued, DateTime? Expires);
 
 /// <summary>
 /// Lists and ends login sessions (ServerSideSessions) and refresh tokens (PersistedGrants). Shared by the
 /// ID server (a user's own devices) and the admin app. Ending a session works at once: the ID server
 /// reads the session row on every request.
 /// </summary>
-public class UserSessionService(IdDbContext db, TimeProvider time)
+public class UserSessionService(IdDbContext db, TimeProvider time, IpLocator ipLocator)
 {
     public Task<List<DeviceSession>> ListForUserAsync(string subjectId) =>
         ListAsync(db.ServerSideSessions.Where(s => s.SubjectId == subjectId),
@@ -108,8 +122,8 @@ public class UserSessionService(IdDbContext db, TimeProvider time)
             .ToDictionary(
                 s => s.Key,
                 s => (IReadOnlyList<AppAccess>)s.GroupBy(g => g.ClientId)
-                    .Select(c => new AppAccess(c.Key, clientNames.GetValueOrDefault(c.Key),
-                        c.Min(g => g.CreationTime), c.Max(g => g.Expiration)))
+                    .Select(c => new AppAccess(c.Key, clientNames.GetValueOrDefault(c.Key), c.Count(),
+                        c.Min(g => g.CreationTime), c.Max(g => g.CreationTime), c.Max(g => g.Expiration)))
                     .OrderBy(a => a.ClientName ?? a.ClientId)
                     .ToList());
 
@@ -119,11 +133,12 @@ public class UserSessionService(IdDbContext db, TimeProvider time)
             var data = ServerSideSessionData.Deserialize(s.Data);
             appsBySession.Remove((s.SubjectId, s.SessionId), out var apps);
             result.Add(new DeviceSession(s.SubjectId, s.DisplayName, s.SessionId, SignedIn: true,
-                DeviceLabel.From(data?.UserAgent), data?.IpAddress, s.Created, s.Renewed, s.Expires, apps ?? []));
+                DeviceLabel.From(data?.UserAgent, data?.Hints), data?.IpAddress, ipLocator.Locate(data?.IpAddress),
+                data?.UserAgent, data?.Hints, data?.BrowserId, s.Created, s.Renewed, s.Expires, apps ?? []));
         }
         // Refresh tokens whose cookie session has ended: the clients still have access.
         foreach (var ((subject, sid), apps) in appsBySession)
-            result.Add(new DeviceSession(subject, null, sid, SignedIn: false, null, null,
+            result.Add(new DeviceSession(subject, null, sid, SignedIn: false, null, null, null, null, null, null,
                 apps.Min(a => a.Created), null, apps.Max(a => a.Expires), apps));
 
         return result
@@ -139,6 +154,8 @@ public static class UserSessionSetup
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<UserSessionService>();
+        services.AddOptions<GeoIpOptions>().BindConfiguration("GeoIp");
+        services.TryAddSingleton<IpLocator>();
         return services;
     }
 }

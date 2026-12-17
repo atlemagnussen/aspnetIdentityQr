@@ -38,8 +38,12 @@ public sealed class ServerSideTicketStore(
         var subject = ticket.Principal.FindFirstValue(JwtClaimTypes.Subject)
             ?? throw new InvalidOperationException("The session ticket has no sub claim.");
 
+        var browserId = BrowserId.Issue(httpContext);
+
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IdDbContext>();
+        if (browserId is not null)
+            await RemoveReplacedAsync(db, subject, browserId, cancellationToken);
         db.ServerSideSessions.Add(new ServerSideSession
         {
             Key = key,
@@ -75,7 +79,13 @@ public sealed class ServerSideTicketStore(
 
         if (now - row.Renewed >= TouchInterval)
         {
-            var current = data with { UserAgent = UserAgent(httpContext), IpAddress = IpAddress(httpContext) };
+            var current = data with
+            {
+                UserAgent = UserAgent(httpContext),
+                IpAddress = IpAddress(httpContext),
+                BrowserId = BrowserId.Get(httpContext) ?? data.BrowserId,
+                Hints = ClientHints.From(httpContext.Request.Headers) ?? data.Hints,
+            };
             await db.ServerSideSessions.Where(s => s.Key == key).ExecuteUpdateAsync(u => u
                 .SetProperty(s => s.Renewed, now)
                 .SetProperty(s => s.Data, current.Serialize()), cancellationToken);
@@ -104,6 +114,27 @@ public sealed class ServerSideTicketStore(
         await db.ServerSideSessions.Where(s => s.Key == key).ExecuteDeleteAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// A browser holds one Identity cookie, so when it logs in again its earlier sessions for this user
+    /// can't be used anymore (the cookie was closed with the browser, or replaced). Delete them, so the
+    /// Devices page shows each browser once. Their refresh tokens stay: apps keep working.
+    /// </summary>
+    private async Task RemoveReplacedAsync(IdDbContext db, string subject, string browserId, CancellationToken ct)
+    {
+        // Data is JSON in a text column, so filter in memory; a user has a handful of sessions.
+        var rows = await db.ServerSideSessions.AsNoTracking()
+            .Where(s => s.SubjectId == subject)
+            .Select(s => new { s.Id, s.Data })
+            .ToListAsync(ct);
+        var replaced = rows.Where(r => ServerSideSessionData.Deserialize(r.Data)?.BrowserId == browserId)
+            .Select(r => r.Id)
+            .ToList();
+        if (replaced.Count == 0)
+            return;
+        await db.ServerSideSessions.Where(s => replaced.Contains(s.Id)).ExecuteDeleteAsync(ct);
+        logger.LogInformation("Removed {Count} earlier session(s) of user {UserId} in the same browser.", replaced.Count, subject);
+    }
+
     // The cookie handler always calls the HttpContext overloads above.
     public Task<string> StoreAsync(AuthenticationTicket ticket) => throw new NotSupportedException();
     public Task RenewAsync(string key, AuthenticationTicket ticket) => throw new NotSupportedException();
@@ -111,7 +142,8 @@ public sealed class ServerSideTicketStore(
     public Task RemoveAsync(string key) => throw new NotSupportedException();
 
     private ServerSideSessionData Envelope(AuthenticationTicket ticket, HttpContext http) =>
-        new(Convert.ToBase64String(_protector.Protect(TicketSerializer.Default.Serialize(ticket))), UserAgent(http), IpAddress(http));
+        new(Convert.ToBase64String(_protector.Protect(TicketSerializer.Default.Serialize(ticket))), UserAgent(http), IpAddress(http),
+            BrowserId.Get(http), ClientHints.From(http.Request.Headers));
 
     private AuthenticationTicket? Unprotect(string ticket)
     {

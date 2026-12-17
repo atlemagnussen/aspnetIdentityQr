@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using Id.Lib.Data;
 using Id.Lib.Entities;
@@ -5,6 +6,7 @@ using Id.Lib.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 
@@ -61,6 +63,10 @@ public sealed class IdServerFactory : WebApplicationFactory<Program>, IAsyncLife
         AllowAutoRedirect = false,
         HandleCookies = true,
     }));
+
+    /// <summary>A browser with the given cookie jar, to carry some cookies (not others) into a new browser.</summary>
+    public Browser NewBrowser(CookieContainer cookies) =>
+        new(CreateDefaultClient(new Uri(Issuer), new CookieContainerHandler(cookies)));
 
     public async ValueTask InitializeAsync()
     {

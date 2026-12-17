@@ -2,6 +2,7 @@ using System.Net;
 using Id.Lib.Data;
 using Id.Lib.Entities;
 using Id.Lib.Sessions;
+using Id.Server.Oidc.Session;
 using Id.Tests.Infrastructure;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -35,8 +36,55 @@ public class SessionTests(IdServerFactory app)
         var page = await b.Http.GetAsync(DevicesPage, Ct);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         var html = await page.Content.ReadAsStringAsync(Ct);
-        Assert.Contains("Firefox on Linux", html);
+        Assert.Contains("Firefox 140 on Linux", html);
         Assert.Contains("This device", html);
+    }
+
+    [Fact]
+    public async Task Login_records_the_browser_id_and_client_hints()
+    {
+        var (userId, userName) = await NewUserAsync();
+        using var b = app.NewBrowser();
+        b.Http.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36");
+        b.Http.DefaultRequestHeaders.Add("Sec-CH-UA", "\"Brave\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
+        b.Http.DefaultRequestHeaders.Add("Sec-CH-UA-Platform", "\"Windows\"");
+        b.Http.DefaultRequestHeaders.Add("Sec-CH-UA-Platform-Version", "\"19.0.0\"");
+
+        var loginPage = await b.Http.GetAsync("/Identity/Account/Login", Ct);
+        Assert.Contains("Sec-CH-UA-Platform-Version", loginPage.Headers.GetValues("Accept-CH").Single());
+        Assert.Contains(loginPage.Headers.GetValues("Set-Cookie"), c => c.StartsWith(BrowserId.CookieName + "="));
+        await b.LoginAsync("/", userName: userName);
+
+        var data = ServerSideSessionData.Deserialize(Assert.Single(await SessionsAsync(userId)).Data)!;
+        Assert.NotNull(data.BrowserId);
+        Assert.Equal("\"Windows\"", data.Hints?.Platform);
+        var html = await b.Http.GetStringAsync(DevicesPage, Ct);
+        Assert.Contains("Brave 143 on Windows 11", html);
+    }
+
+    [Fact]
+    public async Task Logging_in_again_in_the_same_browser_replaces_its_old_session()
+    {
+        var (userId, userName) = await NewUserAsync();
+        var jar = new CookieContainer();
+        using (var first = app.NewBrowser(jar))
+            await first.LoginAsync("/", userName: userName);
+        var old = Assert.Single(await SessionsAsync(userId));
+
+        // The browser was closed: the session cookie is gone, the browser id cookie is kept.
+        var reopened = new CookieContainer();
+        reopened.Add(jar.GetCookies(new Uri(IdServerFactory.Issuer))[BrowserId.CookieName]!);
+        using var second = app.NewBrowser(reopened);
+        await second.LoginAsync("/", userName: userName);
+        // Another browser of the same user is left alone.
+        using var other = await LoginAsync(userName);
+
+        var sessions = await SessionsAsync(userId);
+        Assert.Equal(2, sessions.Count);
+        Assert.DoesNotContain(sessions, s => s.Key == old.Key);
+        Assert.Single(sessions, s => ServerSideSessionData.Deserialize(s.Data)!.BrowserId
+            == ServerSideSessionData.Deserialize(old.Data)!.BrowserId);
     }
 
     [Fact]

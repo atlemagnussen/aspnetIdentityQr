@@ -6,6 +6,52 @@
     ViewData["ActivePage"] = ManageNavPages.Devices;
     static string Date(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "never";
     static string Moment(DateTime? d) => d?.ToString("yyyy-MM-dd HH:mm 'UTC'") ?? "unknown";
+    static string Icon(DeviceLabel? device) => device?.FormFactor switch
+    {
+        FormFactor.Phone => "mobile-screen",
+        FormFactor.Tablet => "tablet-screen-button",
+        _ => "desktop",
+    };
+
+    // Everything we know about a session, for the Details section. Empty values are left out.
+    static IEnumerable<(string, string)> Details(DeviceSession d)
+    {
+        var device = d.Device;
+        var loc = d.Location;
+        var hints = d.Hints;
+        (string, string?)[] rows =
+        [
+            ("Browser", device is null ? null : $"{device.Browser} {device.BrowserVersion}".Trim()),
+            ("Operating system", device is null ? null : $"{device.Os} {device.OsVersion}".Trim()),
+            ("Model", device?.Model),
+            ("Architecture", device?.Architecture),
+            ("Form factor", device?.FormFactor.ToString()),
+            ("IP address", d.IpAddress),
+            ("City", loc?.City),
+            ("Region", loc?.Region),
+            ("Country", loc is { Country: { } c } ? $"{c} ({loc.CountryCode})" : null),
+            ("Coordinates", loc is { Latitude: { } lat, Longitude: { } lon } ? FormattableString.Invariant($"{lat:0.####}, {lon:0.####} (city level, approximate)") : null),
+            ("Network", loc?.Network),
+            ("AS number", loc?.Asn is { } asn ? $"AS{asn}" : null),
+            ("User-Agent", d.UserAgent),
+            ("Sec-CH-UA", hints?.Brands),
+            ("Sec-CH-UA-Full-Version-List", hints?.FullVersionList),
+            ("Sec-CH-UA-Platform", hints?.Platform),
+            ("Sec-CH-UA-Platform-Version", hints?.PlatformVersion),
+            ("Sec-CH-UA-Model", hints?.Model),
+            ("Sec-CH-UA-Mobile", hints?.Mobile),
+            ("Sec-CH-UA-Arch", hints?.Arch),
+            ("Sec-CH-UA-Bitness", hints?.Bitness),
+            ("Sec-CH-UA-Form-Factors", hints?.FormFactors),
+            ("Client hints", hints is null ? "none sent (only Chromium browsers send them, over HTTPS)" : null),
+            ("Browser id", d.BrowserId is { } b ? b[..Math.Min(8, b.Length)] + "…" : "none (session from before browser ids)"),
+            ("Session id (sid)", d.SessionId),
+            ("Logged in", Moment(d.Created)),
+            ("Last active", Moment(d.LastActive)),
+            ("Cookie expires", Moment(d.Expires)),
+        ];
+        return rows.Where(r => !string.IsNullOrWhiteSpace(r.Item2)).Select(r => (r.Item1, r.Item2!));
+    }
 }
 
 <h1>@ViewData["Title"]</h1>
@@ -13,8 +59,14 @@
 
 <div class="section">
     <h2>Where you're signed in</h2>
-    <p>Each browser you log in with is a device. Apps below a device can get new tokens without asking you to log in again.
-        If you don't recognise a device, sign it out and change your password.</p>
+    <p>You see two kinds of access here:</p>
+    <ul class="kinds">
+        <li><wa-icon name="cookie-bite"></wa-icon> <strong>Cookie session</strong>: a browser that is logged in to this
+            site. Every login in a browser (also a private window) starts a new one.</li>
+        <li><wa-icon name="key"></wa-icon> <strong>Refresh token</strong>: an app you used from that session can get new
+            tokens without asking you to log in again.</li>
+    </ul>
+    <p>If you don't recognise a device, sign it out and change your password.</p>
     @if (Model.SignedIn.Count == 0)
     {
         <p class="empty">No signed-in devices.</p>
@@ -25,8 +77,9 @@
         <div class="device">
             <div class="device-head">
                 <span class="item-name">
-                    <wa-icon name="@(d.Device?.Mobile == true ? "mobile-screen" : "desktop")"></wa-icon>
-                    @(d.Device?.ToString() ?? "Unknown device")
+                    <wa-icon name="@Icon(d.Device)"></wa-icon>
+                    @(d.Device?.ToString() ?? "Unknown device")@(d.Device?.Model is { } model ? $" · {model}" : "")
+                    <wa-badge variant="neutral" appearance="outlined"><wa-icon name="cookie-bite"></wa-icon> Cookie session</wa-badge>
                     @if (current)
                     {
                         <wa-badge variant="brand">This device</wa-badge>
@@ -41,8 +94,41 @@
                 }
             </div>
             <small class="item-meta">
-                Logged in @Date(d.Created) · last active @Moment(d.LastActive)@(d.IpAddress is null ? "" : $" · {d.IpAddress}")
+                Logged in @Date(d.Created) · last active @Moment(d.LastActive) · cookie expires @Date(d.Expires)
             </small>
+            @if (d.IpAddress is not null)
+            {
+                <small class="item-meta device-where">
+                    <wa-icon name="location-dot"></wa-icon>
+                    @if (d.Location?.Place is { } place)
+                    {
+                        if (d.Location.MapUrl is { } map)
+                        {
+                            <a href="@map" target="_blank" rel="noopener noreferrer">@place</a>
+                        }
+                        else
+                        {
+                            @place
+                        }
+                        <text> · </text>
+                    }
+                    @if (d.Location?.Network is { } network)
+                    {
+                        @network<text> · </text>
+                    }
+                    @d.IpAddress
+                </small>
+            }
+            <details class="device-details">
+                <summary>Details</summary>
+                <dl>
+                    @foreach (var (term, value) in Details(d))
+                    {
+                        <dt>@term</dt>
+                        <dd>@value</dd>
+                    }
+                </dl>
+            </details>
             <partial name="_DeviceApps" model="d" />
         </div>
     }
@@ -58,13 +144,16 @@
 {
     <div class="section">
         <h2>Apps from ended sessions</h2>
-        <p>You logged out of these sessions, or they expired, but these apps can still get new tokens.</p>
+        <p>These are refresh tokens without a cookie session: you logged out of the browser, or its session expired,
+            but these apps can still get new tokens.</p>
         @foreach (var d in Model.SignedOut)
         {
             <div class="device">
-                <small class="item-meta">Session from @Date(d.Created)</small>
+                <small class="item-meta"><wa-icon name="cookie-bite"></wa-icon> Cookie session from @Date(d.Created), ended</small>
                 <partial name="_DeviceApps" model="d" />
             </div>
         }
     </div>
 }
+
+<p class="item-meta"><a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a></p>

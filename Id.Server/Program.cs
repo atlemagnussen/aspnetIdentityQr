@@ -1,5 +1,6 @@
 using Id.Lib.Observe;
 using Id.Server.Oidc;
+using Id.Server.Oidc.Session;
 using Id.Server.Services;
 using Microsoft.AspNetCore.HttpOverrides;
 
@@ -33,6 +34,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UsePageSecurityHeaders();
+app.UseBrowserId();
 
 app.UseRouting();
 app.UseCors();

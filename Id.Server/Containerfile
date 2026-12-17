@@ -24,7 +24,14 @@ ARG APP_COMMIT=
 ARG APP_BUILD_TIME=
 RUN dotnet publish "./Id.Server.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false -p:BuildVersion="$APP_VERSION" -p:BuildCommit="$APP_COMMIT" -p:BuildTime="$APP_BUILD_TIME"
 
+# IP location databases for the Devices page (DB-IP Lite, CC BY 4.0), current month at build time.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS geoip
+WORKDIR /geoip
+COPY Id.Server/geoip/download.sh .
+RUN ./download.sh
+
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+COPY --from=geoip /geoip/*.mmdb ./geoip/
 ENTRYPOINT ["dotnet", "Id.Server.dll"]
