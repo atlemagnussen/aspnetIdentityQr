@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using Id.Lib.Data;
 using Id.Lib.Entities;
+using Id.Lib.Sessions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,7 @@ public class UsersService(
     UserManager<ApplicationUser> users,
     RoleManager<IdentityRole> roles,
     AdminOptions adminOptions,
+    UserSessionService sessions,
     IOptions<DataProtectionTokenProviderOptions> tokenOptions)
 {
     private static readonly string AdminRole = UserRoles.Admin.ToString();
@@ -161,6 +163,7 @@ public class UsersService(
             throw new ApplicationException("You can't delete yourself.");
         var user = await FindUser(userId);
         Ensure(await users.DeleteAsync(user)); // profile, roles, claims, logins, passkeys cascade
+        await sessions.RevokeAllAsync(userId);
     }
 
     // ---- roles ----
@@ -220,7 +223,8 @@ public class UsersService(
 
         Ensure(await users.SetLockoutEnabledAsync(user, true));
         Ensure(await users.SetLockoutEndDateAsync(user, until ?? DateTimeOffset.MaxValue));
-        Ensure(await users.UpdateSecurityStampAsync(user)); // end existing ID server sessions
+        Ensure(await users.UpdateSecurityStampAsync(user));
+        await sessions.RevokeAllAsync(userId); // ends ID server sessions at once, and refresh tokens
         return await Get(userId);
     }
 
@@ -261,6 +265,7 @@ public class UsersService(
     {
         var user = await FindUser(userId);
         Ensure(await users.UpdateSecurityStampAsync(user));
+        await sessions.RevokeAllAsync(userId); // ends ID server sessions at once, and refresh tokens
         return await Get(userId);
     }
 

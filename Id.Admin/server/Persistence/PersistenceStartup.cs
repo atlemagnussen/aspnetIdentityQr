@@ -1,5 +1,6 @@
 using Id.Lib.Data;
 using Id.Lib.Entities;
+using Id.Lib.Sessions;
 using Microsoft.AspNetCore.Identity;
 
 namespace Id.Admin.Persistence;
@@ -19,5 +20,8 @@ public static class PersistenceStartup
         // Same key ring + application name as the ID server, so password reset tokens generated here
         // validate there. Also gives this app persistent keys (sessions survive pod restarts/replicas).
         builder.Services.AddIdDataProtection();
+
+        // ID server sessions and refresh tokens (sign out everywhere, lock, delete).
+        builder.Services.AddIdSessions();
     }
 }

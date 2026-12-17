@@ -22,5 +22,7 @@ namespace Id.Server.Areas.Identity.Pages.Account.Manage
 
         public static string TwoFactorAuthentication => "TwoFactorAuthentication";
         public static string Passkeys => "Passkeys";
+
+        public static string Devices => "Devices";
     }
 }

@@ -1,0 +1,70 @@
+@page
+@using Id.Lib.Sessions
+@model DevicesModel
+@{
+    ViewData["Title"] = "Devices";
+    ViewData["ActivePage"] = ManageNavPages.Devices;
+    static string Date(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "never";
+    static string Moment(DateTime? d) => d?.ToString("yyyy-MM-dd HH:mm 'UTC'") ?? "unknown";
+}
+
+<h1>@ViewData["Title"]</h1>
+<partial name="_StatusMessage" for="StatusMessage" />
+
+<div class="section">
+    <h2>Where you're signed in</h2>
+    <p>Each browser you log in with is a device. Apps below a device can get new tokens without asking you to log in again.
+        If you don't recognise a device, sign it out and change your password.</p>
+    @if (Model.SignedIn.Count == 0)
+    {
+        <p class="empty">No signed-in devices.</p>
+    }
+    @foreach (var d in Model.SignedIn)
+    {
+        var current = d.SessionId is not null && d.SessionId == Model.CurrentSessionId;
+        <div class="device">
+            <div class="device-head">
+                <span class="item-name">
+                    <wa-icon name="@(d.Device?.Mobile == true ? "mobile-screen" : "desktop")"></wa-icon>
+                    @(d.Device?.ToString() ?? "Unknown device")
+                    @if (current)
+                    {
+                        <wa-badge variant="brand">This device</wa-badge>
+                    }
+                </span>
+                @if (!current)
+                {
+                    <form method="post" asp-page-handler="SignOut" data-confirm="Sign out @(d.Device?.ToString() ?? "this device")? Apps on it lose access too.">
+                        <input type="hidden" name="sessionId" value="@d.SessionId" />
+                        <button type="submit" class="wa-danger wa-outlined">Sign out</button>
+                    </form>
+                }
+            </div>
+            <small class="item-meta">
+                Logged in @Date(d.Created) · last active @Moment(d.LastActive)@(d.IpAddress is null ? "" : $" · {d.IpAddress}")
+            </small>
+            <partial name="_DeviceApps" model="d" />
+        </div>
+    }
+    @if (Model.SignedIn.Any(d => d.SessionId != Model.CurrentSessionId))
+    {
+        <form method="post" asp-page-handler="SignOutOthers" data-confirm="Sign out all devices except this one?" class="device-actions">
+            <button type="submit" class="wa-danger wa-outlined"><wa-icon name="right-from-bracket"></wa-icon> Sign out all other devices</button>
+        </form>
+    }
+</div>
+
+@if (Model.SignedOut.Count > 0)
+{
+    <div class="section">
+        <h2>Apps from ended sessions</h2>
+        <p>You logged out of these sessions, or they expired, but these apps can still get new tokens.</p>
+        @foreach (var d in Model.SignedOut)
+        {
+            <div class="device">
+                <small class="item-meta">Session from @Date(d.Created)</small>
+                <partial name="_DeviceApps" model="d" />
+            </div>
+        }
+    </div>
+}

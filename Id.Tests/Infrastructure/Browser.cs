@@ -18,19 +18,29 @@ public sealed partial class Browser(HttpClient http) : IDisposable
     private static partial Regex AntiforgeryToken();
 
     /// <summary>Signs in through the real login page. Returns the redirect target.</summary>
-    public async Task<string> LoginAsync(string returnUrl = "/", string? password = null)
+    public async Task<string> LoginAsync(string returnUrl = "/", string? password = null, string? userName = null)
     {
         var page = await http.GetStringAsync($"/Identity/Account/Login?ReturnUrl={Uri.EscapeDataString(returnUrl)}", Ct);
         var token = AntiforgeryToken().Match(page).Groups[1].Value;
         var response = await http.PostAsync($"/Identity/Account/Login?ReturnUrl={Uri.EscapeDataString(returnUrl)}",
             new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ["Input.Email"] = IdServerFactory.UserName,
+                ["Input.Email"] = userName ?? IdServerFactory.UserName,
                 ["Input.Password"] = password ?? IdServerFactory.Password,
                 ["__RequestVerificationToken"] = token,
             }), Ct);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         return response.Headers.Location!.OriginalString;
+    }
+
+    /// <summary>Posts a form with the antiforgery token taken from <paramref name="formPage"/>.</summary>
+    public async Task<HttpResponseMessage> PostFormAsync(string formPage, string postUrl, Dictionary<string, string> fields)
+    {
+        var page = await http.GetStringAsync(formPage, Ct);
+        var token = AntiforgeryToken().Match(page).Groups[1].Value;
+        Assert.False(string.IsNullOrEmpty(token), $"No antiforgery token on {formPage}");
+        return await http.PostAsync(postUrl, new FormUrlEncodedContent(
+            new Dictionary<string, string>(fields) { ["__RequestVerificationToken"] = token }), Ct);
     }
 
     public async Task<HttpResponseMessage> AuthorizeAsync(Dictionary<string, string?> parameters) =>

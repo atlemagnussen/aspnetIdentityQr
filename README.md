@@ -21,6 +21,9 @@ Just intended as an example
 
 And build/run examples with podman as container
 
+## Known gaps in Id.Server OIDC (deal with later)
+
+- **Reference access tokens are ignored.** The server never reads `Client.AccessTokenType`. A client set to `Reference` (1) silently gets a JWT access token. Fix: refuse those clients (fail closed, like `RequireDPoP`) until we support introspection. Before cutover, check that no client in prod has `AccessTokenType = 1`.
 ## Just some EF commands
 
 dotnet tool install --global dotnet-ef

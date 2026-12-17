@@ -231,6 +231,36 @@ wa-callout {
     font-style: italic;
 }
 
+/* Devices page: one block per login session, its apps indented below */
+.device {
+    padding: var(--wa-space-s) 0;
+    border-bottom: var(--wa-border-width-s) var(--wa-border-style) var(--wa-color-surface-border);
+    &:last-of-type {
+        border-bottom: none;
+    }
+    form {
+        margin: 0;
+    }
+}
+.device-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wa-space-s);
+    .item-name {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--wa-space-s);
+    }
+}
+.item-list.device-apps {
+    margin: var(--wa-space-xs) 0 0;
+    padding-inline-start: var(--wa-space-xl);
+}
+.device-actions {
+    margin-top: var(--wa-space-m);
+}
+
 .recovery-codes {
     display: grid;
     grid-template-columns: repeat(2, max-content);

@@ -48,7 +48,7 @@ public class DuendeKey
     public string Data { get; set; } = "";
 }
 
-/// <summary>Server-side sessions. Table kept from Duende; not used yet.</summary>
+/// <summary>Server-side sessions of the ID server's Identity cookie (Duende's table). Data: <see cref="Id.Lib.Sessions.ServerSideSessionData"/>.</summary>
 public class ServerSideSession
 {
     public long Id { get; set; }

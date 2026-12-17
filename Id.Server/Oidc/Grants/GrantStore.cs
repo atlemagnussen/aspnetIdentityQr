@@ -98,7 +98,7 @@ public class GrantStore(IdDbContext db, TimeProvider time)
         WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.UTF8.GetBytes($"{handle}:{type}")));
 }
 
-/// <summary>Deletes expired grants every hour.</summary>
+/// <summary>Deletes expired grants and server-side sessions every hour.</summary>
 public class GrantCleanupService(IServiceScopeFactory scopes, TimeProvider time, ILogger<GrantCleanupService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -114,6 +114,9 @@ public class GrantCleanupService(IServiceScopeFactory scopes, TimeProvider time,
                 var deleted = await db.PersistedGrants.Where(g => g.Expiration < now).ExecuteDeleteAsync(stoppingToken);
                 if (deleted > 0)
                     logger.LogInformation("Deleted {Count} expired grants", deleted);
+                var sessions = await db.ServerSideSessions.Where(s => s.Expires < now).ExecuteDeleteAsync(stoppingToken);
+                if (sessions > 0)
+                    logger.LogInformation("Deleted {Count} expired sessions", sessions);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

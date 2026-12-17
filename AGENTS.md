@@ -51,6 +51,8 @@ Compatibility rules (existing clients, APIs and sessions depend on them):
 - Issuer comes from the request (lower case) unless `Oidc:IssuerUri` is set. Access tokens: typ `at+jwt`, aud `{issuer}/resources` + API resource names, `scope` as an array.
 - Signing key: newest valid row in `SigningKeys`. The production JWK has no `kid`, so tokens carry none. Keep it that way for that key.
 - The Identity cookie keeps Duende's shape: claim types `sub`/`name`/`role`, `auth_time`/`idp`/`amr` claims, session id in the `session_id` property (`Oidc/Session/SessionClaims.cs`).
+- **Server-side sessions.** The Identity cookie holds only a key. The ticket is in `ServerSideSessions` (`Oidc/Session/ServerSideTicketStore.cs`): encrypted ticket plus plain User-Agent/IP in `Data` (`ServerSideSessionData`). The store reads the row on every request, so deleting a row ends that session at once. Cookies from before this change (full tickets) are not accepted: everyone signs in once more after deploy.
+- Sessions and refresh tokens are grouped by sid into "devices" by `UserSessionService` (`Id.Lib/Sessions`), shared by both apps. Users see and end their own on `/Identity/Account/Manage/Devices`. Id.Admin's sign out everywhere, lock and delete call `RevokeAllAsync`. Logout ends the cookie session only; refresh tokens stay (as in Duende).
 - Codes and refresh tokens live in `PersistedGrants` as SHA-256 hashes of the handle. Codes are single-use. A replayed code revokes that session's refresh tokens.
 - Only a user-facing error *code* reaches `/Error`. Details go to the log.
 

@@ -1,8 +1,10 @@
 using Id.Lib.Data;
 using Id.Lib.Entities;
 using Id.Lib.Oidc;
+using Id.Lib.Sessions;
 using Id.Server.Models;
 using Id.Server.Oidc.Session;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 
 namespace Id.Server.Services;
@@ -35,6 +37,7 @@ public static class IdentitySetup
             .AddEntityFrameworkStores<IdDbContext>();
 
         services.AddTransient<IEmailSender<ApplicationUser>, AuthEmailSender>();
+        services.AddIdSessions();
 
         // Keep the OIDC session claims (sid, auth_time, idp, amr) when the security stamp validator
         // rebuilds the principal.
@@ -81,6 +84,11 @@ public static class IdentitySetup
             options.AccessDeniedPath = "/Identity/Account/AccessDenied";
             options.Events.OnSigningIn = SessionClaims.AddOnSignIn;
         });
+
+        // Server-side sessions: the cookie carries only a key, so a session can be listed and ended.
+        builder.Services.AddSingleton<ServerSideTicketStore>();
+        builder.Services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
+            .Configure<ServerSideTicketStore>((options, store) => options.SessionStore = store);
 
         // The external cookie holds the result of a Google/Microsoft login until it's linked to a user.
         builder.Services.ConfigureExternalCookie(options =>

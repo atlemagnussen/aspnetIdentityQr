@@ -1,0 +1,20 @@
+@using Id.Lib.Sessions
+@model DeviceSession
+@if (Model.Apps.Count > 0)
+{
+    <ul class="item-list device-apps">
+        @foreach (var app in Model.Apps)
+        {
+            var name = app.ClientName ?? app.ClientId;
+            <li>
+                <span class="item-name"><wa-icon name="cube"></wa-icon>@name
+                    <small class="item-meta">access until @(app.Expires?.ToString("yyyy-MM-dd") ?? "no end date")</small></span>
+                <form method="post" asp-page-handler="RevokeApp" data-confirm="Remove the access of &quot;@name&quot;? You must log in to it again.">
+                    <input type="hidden" name="sessionId" value="@Model.SessionId" />
+                    <input type="hidden" name="clientId" value="@app.ClientId" />
+                    <button type="submit" class="wa-outlined">Remove access</button>
+                </form>
+            </li>
+        }
+    </ul>
+}

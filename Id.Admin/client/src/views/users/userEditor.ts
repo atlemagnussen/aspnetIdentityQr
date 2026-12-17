@@ -131,10 +131,10 @@ export class UserEditor extends AdminElement {
     private async signOutEverywhere() {
         if (await confirmDialog({
             title: "Sign out everywhere",
-            message: "Changes the user's security stamp. ID server sessions end at the next validation (within 30 minutes); tokens already issued to apps stay valid until they expire.",
+            message: "Ends all of the user's ID server sessions at once and removes their refresh tokens. Access tokens already issued to apps stay valid until they expire.",
             confirmLabel: "Sign out everywhere",
         }))
-            await this.act(() => users.signOutEverywhere(this.userId), "Security stamp updated.")
+            await this.act(() => users.signOutEverywhere(this.userId), "User signed out everywhere.")
     }
 
     private async removeLogin(login: UserLoginDto) {
